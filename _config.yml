@@ -13,8 +13,8 @@ branch: main
 logo: ""
 
 # The main RSSN site, where researchers should start when they need help. The home page
-# points people there above the search box. Placeholder until the RSSN site is live.
-rssn_help_url: "#"
+# points people there above the search box.
+rssn_help_url: "https://rssn.jhu.edu"
 
 # Where "Request a change" emails go (the request-a-change page). Leave "" to have
 # people address the email themselves.
