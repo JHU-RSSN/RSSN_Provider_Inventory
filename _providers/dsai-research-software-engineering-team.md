@@ -15,7 +15,7 @@
 #   Allowed values: _data/taxonomy.yml. Reviewers can run scripts/check_listings.py.
 
 # Links this listing to its questionnaire response. Please don't change it.
-form_response_id: "R_6RnrDX1Kzis1mNP"
+form_response_id: "R_3PC8S8NATfqrrcn"
 
 # Q10. Team or service name, as researchers should see it
 title: "DSAI Research Software Engineering Team"
@@ -56,7 +56,7 @@ contact:
   email: "dsai-consulting@jh.edu"
 
 # Date this listing was last reviewed (YYYY-MM-DD)
-updated: 2026-11-03
+updated: 2026-12-03
 
 # ===== Who you support =====
 
@@ -369,7 +369,7 @@ cost: "Free initial help, then charged"
 cost_other: ""
 
 # Q43. Where no-cost help ends (one line of free text)
-free_limit: "RSE Office Hours are free: up to about 4 hours of conversation and limited research. Larger efforts are either DSAI award projects, funded through DSAI’s competitive calls, or service projects funded by the requesting PI"
+free_limit: "RSE Office Hours are free: up to about 4 hours of conversation and limited research. Larger efforts are either DSAI award projects, funded through DSAI’s competitive calls, or service projects funded by the requesting PI."
 
 # Q44. How charges are calculated. CHOOSE ALL THAT APPLY.
 charges:
@@ -464,7 +464,7 @@ maintenance: "No"
 
 # Q54. Good to know (free text; Markdown is fine)
 notes: |
-  Project are selected by alignment with the DSAI mission and available engineering capacity and expertise. We participate as collaborators and contribute to novel technical approaches as well as code development. PIs must be available as subject matter experts. Long-term maintenance usually transfers to the PI team at the end of a project engagement.
+  Projects are selected by alignment with the DSAI mission and available engineering capacity and expertise. We participate as collaborators and contribute to novel technical approaches as well as code development. PIs must be available as subject matter experts. Long-term maintenance usually transfers to the PI team at the end of a project engagement.
 ---
 We currently have three programs.
 
