@@ -15,7 +15,7 @@
 #   Allowed values: _data/taxonomy.yml. Reviewers can run scripts/check_listings.py.
 
 # Links this listing to its questionnaire response. Please don't change it.
-form_response_id: "R_1PAnYLHZC08Do6s"
+form_response_id: "R_71syFu3pYlNdeZr"
 
 # Q10. Team or service name, as researchers should see it
 title: "Center for Population Health Information Technology"
@@ -45,7 +45,7 @@ school: "Bloomberg School of Public Health"
 # school: "University Student Services"
 # school: "Whiting School of Engineering"
 # Department or unit within that school (free text)
-unit: "Bloomberg School for Public Health"
+unit: ""
 
 # Q11. Website or service information URL (optional)
 website: "https://publichealth.jhu.edu/center-for-population-health-information-technology"
@@ -56,16 +56,14 @@ contact:
   email: "tom.richards@jhu.edu"
 
 # Date this listing was last reviewed (YYYY-MM-DD)
-updated: 2026-10-20
+updated: 2026-11-20
 
 # ===== Who you support =====
 
 # Q12. Team type. CHOOSE ONE.
 # team_type: "Research support service"
-# team_type: "Research group sharing expertise"
+team_type: "Research group sharing expertise"
 # team_type: "IT service with research support"
-# Q12. "Other" write-in answer, if any
-team_type_other: ""
 
 # Q13. Available to. CHOOSE ONE.
 availability: "Hopkins-wide"
@@ -260,7 +258,7 @@ pre_award: "Yes, on a case-by-case basis"
 # Q33. Initial or pre-award consultation. CHOOSE ONE.
 # consult_scope: "A brief conversation (about an hour or less)"
 # consult_scope: "A few meetings or a short written assessment (up to about 10 hours)"
-# consult_scope: "Scoped case-by-case"
+consult_scope: "Scoped case-by-case"
 # Q33. "Other" write-in answer, if any
 consult_scope_other: ""
 
@@ -268,7 +266,7 @@ consult_scope_other: ""
 
 # Q34. Data types supported. CHOOSE ALL THAT APPLY.
 data_types:
-  # - "Data under NIST 800-171 controls"
+  - "Data under NIST 800-171 controls"
   - "De-identified health information"
   # - "Genomic data"
   # - "Human-subject research data"
@@ -358,13 +356,13 @@ collaborate: "Yes, on a case-by-case basis"
 
 # Q42. Cost to researchers. CHOOSE ONE.
 # cost: "No cost"
-# cost: "Free initial help, then charged"
+cost: "Free initial help, then charged"
 # cost: "Charged"
 # Q42. "Other" write-in answer, if any
 cost_other: ""
 
 # Q43. Where no-cost help ends (one line of free text)
-free_limit: ""
+free_limit: "CPHIT can provide a few hours of no-cost consultation and help. Beyond that may require funding support but it determined on a case-by-case basis."
 
 # Q44. How charges are calculated. CHOOSE ALL THAT APPLY.
 charges:
@@ -401,7 +399,7 @@ funding_other: "Combination of funding models"
 
 # Q47. Accepting new work. CHOOSE ONE.
 # accepting: "Yes"
-# accepting: "Yes, with limited capacity"
+accepting: "Yes, with limited capacity"
 # accepting: "Not at this time"
 
 # Q48. Lead time to start. CHOOSE ONE.
@@ -434,8 +432,8 @@ support_coverage:
 
 # Q51. Open source support. CHOOSE ALL THAT APPLY.
 open_source:
-  # - "Contribute to existing open source projects"
-  # - "Develop new open source software"
+  - "Contribute to existing open source projects"
+  - "Develop new open source software"
   # - "Prepare software for public release"
   # - "Advise on licensing, governance, or community"
   # - "Maintain software after public release"
