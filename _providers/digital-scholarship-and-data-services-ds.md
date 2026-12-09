@@ -96,17 +96,17 @@ eligible_other: ""
 # strength = offered AND an area of strength. No more than 5 strengths in all.
 services:
   # Software Development and Engineering
-  "AI-Assisted Coding":                                    not offered
+  "AI-Assisted Coding":                                    strength
   "Python or R Package Development":                       not offered
   "UX, Accessibility & Software Quality":                  not offered
-  "Version Control & Collaboration":                       not offered
+  "Version Control & Collaboration":                       strength
   "Web & Application Development":                         not offered
   # Data, AI, and Analytics
   "Data Pipeline Automation":                              not offered
   "Databases":                                             not offered
   "Machine Learning Operations":                           not offered
-  "Machine Learning/AI Development":                       not offered
-  "Reproducible Research Workflows":                       not offered
+  "Machine Learning/AI Development":                       offered
+  "Reproducible Research Workflows":                       strength
   # Computing and Infrastructure
   "Containerization & Cloud Computing":                    not offered
   "DevOps & Infrastructure Operations":                    not offered
@@ -116,7 +116,7 @@ services:
   "Domain/Subject-Matter Expertise":                       not offered
   "Open Source Licensing & Sustainability":                offered
   "Technical Consulting & Solution Architecture":          offered
-  "Technical Documentation & Training":                    not offered
+  "Technical Documentation & Training":                    strength
 
 # Q21. Other services or expertise (free text; Markdown is fine)
 services_other: |
