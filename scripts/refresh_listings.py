@@ -6,8 +6,7 @@
     python scripts/refresh_listings.py _providers/jhpce.md
 
 Run it after adding, renaming, or reordering an answer choice in _data/taxonomy.yml or a
-question in _data/fields.yml, so every listing shows the new list of choices. It also
-converts older listings (services and strengths as two lists) to the services grid format.
+question in _data/fields.yml, so every listing shows the new list of choices.
 
 Answers that aren't listed choices are kept and marked "# not one of the listed choices",
 and keys the questionnaire no longer has are kept at the bottom of the file, so nothing is

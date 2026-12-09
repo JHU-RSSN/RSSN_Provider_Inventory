@@ -3,13 +3,13 @@
 
 Written for the RSSN Service Provider Inventory questionnaire (Qualtrics, 2026 version).
 
-    pip install openpyxl pyyaml
-    python scripts/import_responses.py responses.xlsx --dry-run   # report only, change nothing
-    python scripts/import_responses.py responses.xlsx             # write new and updated listings
+    pip install pyyaml
+    python scripts/import_responses.py export.csv --dry-run   # report only, change nothing
+    python scripts/import_responses.py export.csv             # write new and updated listings
 
-Export from Qualtrics as "Export data" with "Use choice text" for values, and with the
-question-text and import-ID header rows (the defaults). A .csv export works too. Responses that
-aren't finished, and preview responses, are skipped.
+Export from Qualtrics as a CSV ("Export data", "Use choice text" for values, and the
+question-text and import-ID header rows, which are the defaults). Responses that aren't
+finished, and preview responses, are skipped.
 
 Columns are matched by question number, which is the export tag (Q8, Q25, ...). A multi-select
 question's columns (Q25_1, Q25_2, ...) are joined into one answer, and its "Other (please
@@ -21,22 +21,19 @@ Answers are matched against the allowed values in _data/taxonomy.yml; anything t
 match goes in that field's "<key>_other" text.
 
 RESPONSES THAT ALREADY HAVE A LISTING
-Qualtrics is the source of truth: teams change their answers by resubmitting the
-questionnaire, and the listing is updated to match the form. A listing edited by hand on
-GitHub is overwritten the next time that team's response is imported.
+Qualtrics is the source of truth: teams request changes, RSSN makes them in Qualtrics, and
+the listing is updated to match the form. A listing edited by hand on GitHub is overwritten
+the next time that team's response is imported.
 
   A response is matched to a listing by team name (Q10) and primary contact email (Q5).
   Both match: the same listing, updated from the form. Only one matches: the script does not
   decide. It reports the response as ambiguous and writes nothing for it. Neither matches: a
-  new listing. Response IDs are not used for matching, since a Qualtrics "Retake Response"
-  gets a new ID.
+  new listing. Response IDs are not used for matching, since a changed response often gets
+  a new ID.
 
   --only <file-name-or-response-id> imports just those listings. The publish action uses it
      to publish one approved response.
-  --report FILE also writes, team by team, whether the export is new, changed, unchanged, or
-     ambiguous, and which answers differ from the listing.
-  --replace is still accepted, so older commands keep working, but does nothing: every import
-     takes the form's answers.
+  --include-partial also imports responses that aren't finished (the publish action uses it).
 
 PRIVACY: only answers respondents agreed to publish go into listings. The names and emails
 of the person who filled out the form (Q2-3) and the approving team lead (Q6-7) are never
@@ -44,22 +41,20 @@ copied into a listing or printed in the report.
 
 Review the git diff before committing. Check the school and unit especially, since the form collects them as one answer.
 
-The four service grids (Q16-19) are found by their answers: any column whose answers are
-all "Not offered", "Offered", or "Area of Strength" is a grid row, and the service it
-belongs to is the one whose name appears in the column heading.
+The four service grids (Q16-19) have one column per service, headed by the service's name.
+Each answer is "Not offered", "Offered", "Offered,Area of Strength", or "Area of Strength"
+(read as offered and a strength).
 """
 import argparse
+import csv
 import datetime as dt
-import json
 import re
 import sys
-from pathlib import Path
 
 try:
-    import openpyxl
     import yaml  # noqa: F401  (listing_format needs it)
 except ImportError:
-    sys.exit("This script needs openpyxl and pyyaml: pip install openpyxl pyyaml")
+    sys.exit("This script needs pyyaml: pip install pyyaml")
 
 from listing_format import (LEVEL_FROM_FORM, MAX_STRENGTHS, PRIVATE_KEYS, PROVIDERS, Config, comparable,
                             field_keys, label_of, read_listing, render, service_levels)
@@ -186,13 +181,10 @@ def read_export(path, include_partial=False):
       Q16_1...   the service grid columns, headed by their question text (so the service is found by name)
       ResponseId, EndDate, ...   Qualtrics' own columns, unchanged
     Only finished responses that aren't previews are returned, and the Qualtrics header rows are dropped."""
-    if str(path).lower().endswith(".csv"):
-        import csv
-        with open(path, encoding="utf-8-sig", newline="") as fh:
-            raw = [list(r) for r in csv.reader(fh)]
-    else:
-        ws = openpyxl.load_workbook(path).active
-        raw = [["" if v is None else v for v in r] for r in ws.iter_rows(values_only=True)]
+    if not str(path).lower().endswith(".csv"):
+        sys.exit("Export the responses from Qualtrics as a CSV file.")
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        raw = [list(r) for r in csv.reader(fh)]
     tags = [str(t or "").strip() for t in raw[0]]
     texts = [str(t or "").strip() for t in raw[1]] if len(raw) > 1 else [""] * len(tags)
 
@@ -445,7 +437,7 @@ def take_from_form(merged, key, form, form_body, state):
 
 
 def listing_index():
-    """[(path, team name, contact email, response ID)] for every listing in _providers."""
+    """[(path, team name, contact email)] for every listing in _providers."""
     out = []
     for p in sorted(PROVIDERS.glob("*.md")):
         try:
@@ -453,8 +445,7 @@ def listing_index():
         except Exception:
             continue
         contact = data.get("contact") or {}
-        out.append((p, norm(data.get("title") or ""), str(contact.get("email") or "").strip().lower(),
-                    str(data.get("form_response_id") or "")))
+        out.append((p, norm(data.get("title") or ""), str(contact.get("email") or "").strip().lower()))
     return out
 
 
@@ -465,8 +456,8 @@ def match_listing(form, index):
     written; a person decides."""
     title = norm(form["title"])
     email = str((form.get("contact") or {}).get("email") or "").strip().lower()
-    by_name = [p for p, t, _, _ in index if t == title]
-    by_email = [p for p, _, e, _ in index if email and e == email]
+    by_name = [p for p, t, _ in index if t == title]
+    by_email = [p for p, _, e in index if email and e == email]
     both = [p for p in by_name if p in by_email]
     if len(both) == 1:
         return "match", both
@@ -496,24 +487,20 @@ def changed_fields(form_vals, path, cfg):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("xlsx", help="Excel export of the questionnaire responses")
+    ap.add_argument("export", help="Qualtrics CSV export of the questionnaire responses")
     ap.add_argument("--dry-run", action="store_true", help="report what would change; write nothing")
-    ap.add_argument("--report", metavar="FILE",
-                    help="also write what the export would change, team by team, as JSON")
     ap.add_argument("--only", nargs="+", metavar="NAME_OR_ID",
                     help="only these listings (file name without .md, or response ID)")
-    ap.add_argument("--replace", action="store_true",
-                    help="no effect; kept so older commands still run (every import takes the form's answers)")
     ap.add_argument("--include-partial", action="store_true",
                     help="also import responses that aren't finished yet (previews are still skipped)")
     args = ap.parse_args()
 
     cfg = Config()
-    heads, rows = read_export(args.xlsx, include_partial=args.include_partial)
+    heads, rows = read_export(args.export, include_partial=args.include_partial)
     cols = find_columns(heads, cfg.stored_fields())
     if "response_id" not in cols:
-        sys.exit("No ResponseId column found. Export the responses from Qualtrics (Data & Analysis > Export data, "
-                 "Use choice text).")
+        sys.exit("No ResponseId column found. Export the responses from Qualtrics as a CSV (Data & Analysis > "
+                 "Export data, Use choice text).")
     # The service grids (Q16-19) have one column per service; they're checked just below.
     missing = [f["key"] for f in cfg.stored_fields()
                if f.get("q") and f.get("type") != "grid" and f"Q{f['q']}" not in heads]
@@ -525,10 +512,9 @@ def main():
               ", ".join(s["name"] for s in cfg.services if s["name"] not in grid))
 
     index = listing_index()
-    taken = {p.stem for p, _, _, _ in index}
+    taken = {p.stem for p, _, _ in index}
     PROVIDERS.mkdir(parents=True, exist_ok=True)
     counts = {"new": 0, "updated": 0, "unchanged": 0, "ambiguous": 0}
-    report = []
 
     for row in rows:
         form, form_body, present = parse_row(row, cols, grid, cfg)
@@ -546,7 +532,6 @@ def main():
             print(f"ambiguous {form['title']}: only the team name or the contact email matches "
                   f"{', '.join(names)}. Nothing written for this response. Check whether the team was renamed "
                   f"or has a new contact, then fix the listing or the form and re-run.")
-            report.append({"response_id": rid, "team": form["title"], "status": "ambiguous", "candidates": names})
             continue
 
         when = form.pop("_response_time")
@@ -566,15 +551,13 @@ def main():
             path = PROVIDERS / f"{free_stem(form['title'], taken)}.md"
             taken.add(path.stem)
             counts["new"] += 1
-            report.append({"response_id": rid, "team": form["title"], "status": "new", "file": path.name,
-                           "changed": []})
             print(f"new      {path.name}")
             if not form["contact"]["email"]:
                 notes.append("no primary contact email (Q4); the listing's contact is blank")
             for n in notes:
                 print(f"         check: {n}")
             form["form_response_id"] = rid
-            index.append((path, norm(form["title"]), str(form["contact"]["email"] or "").strip().lower(), rid))
+            index.append((path, norm(form["title"]), str(form["contact"]["email"] or "").strip().lower()))
             if not args.dry_run:
                 path.write_text(render(form, form_body, cfg), encoding="utf-8", newline="\n")
             continue
@@ -582,8 +565,6 @@ def main():
         # ----- an existing listing: take the form's answers -----
         path = paths[0]
         took = changed_fields(form_vals, path, cfg)
-        report.append({"response_id": rid, "team": form["title"], "file": path.name,
-                       "status": "changed" if took else "unchanged", "changed": took})
 
         cur, cur_body, dups = read_listing(path)
         if dups:
@@ -620,9 +601,6 @@ def main():
         if took or private or str(cur.get("form_response_id") or "") != rid:
             path.write_text(render(merged, state["body"], cfg), encoding="utf-8", newline="\n")
 
-    if args.report:
-        Path(args.report).write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"Report written to {args.report}")
     print(f"\n{counts['new']} new, {counts['updated']} updated, {counts['unchanged']} unchanged, "
           f"{counts['ambiguous']} ambiguous (not written)."
           + ("  (Dry run: nothing was written.)" if args.dry_run else ""))

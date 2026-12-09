@@ -1,6 +1,6 @@
 """Read and write provider listing files (_providers/*.md) in the "every option listed" format.
 
-Shared by import_responses.py, refresh_listings.py, check_listings.py, and make_template.py.
+Shared by import_responses.py, refresh_listings.py, and check_listings.py.
 
 Every answer choice from _data/taxonomy.yml is written into the file. Choices a team
 didn't pick are commented out with "# ", so editing a listing on GitHub means adding or
@@ -133,21 +133,13 @@ def read_listing(path):
 
 
 def service_levels(data, cfg):
-    """The listing's services as {service name: level}, reading either the current map
-    format or the older services/strengths lists. Unknown words are kept as written."""
+    """The listing's services as {service name: level}. Unknown words are kept as written."""
     raw = data.get("services")
     out = {}
     if isinstance(raw, dict):
         for name, level in raw.items():
             word = re.sub(r"\s+", " ", str(level if level is not None else "")).strip().lower()
             out[str(name)] = LEVEL_FROM_FORM.get(word, word or "not offered")
-    else:
-        offered = set(as_list(raw))
-        strong = set(as_list(data.get("strengths")))
-        for name in cfg.service_names:
-            out[name] = "strength" if name in strong else ("offered" if name in offered else "not offered")
-        for name in sorted((offered | strong) - set(cfg.service_names)):
-            out[name] = "strength" if name in strong else "offered"
     for name in cfg.service_names:
         out.setdefault(name, "not offered")
     return out
@@ -234,7 +226,7 @@ def _person(key, person):
 
 def render(rec, body, cfg, intro=None):
     """Front matter + body text for one listing. `rec` holds front-matter values by key;
-    services may be a {name: level} map or the older services/strengths lists."""
+    services is a {name: level} map."""
     L = ["---"]
     L.extend(intro or ["# RSSN provider listing, from the RSSN Service Provider Inventory questionnaire (2026 Qualtrics version)."])
     L.append("#")
@@ -297,7 +289,6 @@ def render(rec, body, cfg, intro=None):
             if f.get("other") or rec.get(other):
                 L.append(f"# Q{f['q']}. \"Other\" write-in answer, if any")
                 L.append(f"{other}: {q(rec.get(other))}")
-    written.add("strengths")
 
     extra = [k for k in rec if k not in written and rec.get(k) not in (None, "", [])]
     if extra:
