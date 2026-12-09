@@ -20,42 +20,29 @@ scripts/listing_format.py (every answer choice listed; unselected ones commented
 Answers are matched against the allowed values in _data/taxonomy.yml; anything that doesn't
 match goes in that field's "<key>_other" text.
 
-SAFETY CHECKS FOR RESPONSES THAT ALREADY HAVE A LISTING
+RESPONSES THAT ALREADY HAVE A LISTING
 Qualtrics is the source of truth: teams change their answers by resubmitting the
-questionnaire, and the listing's answers can also be edited by hand on GitHub. So the script
-never simply overwrites a listing:
+questionnaire, and the listing is updated to match the form. A listing edited by hand on
+GitHub is overwritten the next time that team's response is imported.
 
-  1. A response is matched to a listing by team name (Q10) and primary contact email (Q5).
-     Both match: the same listing. Only one matches: the script does not decide. It reports
-     the response as ambiguous and writes nothing for it. Neither matches: a new listing.
-     Response IDs are not used for matching, since a Qualtrics "Retake Response" gets a new ID.
-  2. A response is only looked at again if it changed since it was last imported.
-     Unchanged responses are skipped.
-  3. _imports/import_log.json records a fingerprint of every answer as last imported.
-     For each answer, the script compares the form, the listing, and that record:
-       - changed only in the form        -> the form's answer is used
-       - changed only on GitHub          -> the listing's answer is kept
-       - changed in both, differently    -> CONFLICT: the listing's answer is kept and the
-                                            conflict is reported every run until settled
-     A listing that was never imported has no record,
-     so every difference from the form is reported as a conflict.
+  A response is matched to a listing by team name (Q10) and primary contact email (Q5).
+  Both match: the same listing, updated from the form. Only one matches: the script does not
+  decide. It reports the response as ambiguous and writes nothing for it. Neither matches: a
+  new listing. Response IDs are not used for matching, since a Qualtrics "Retake Response"
+  gets a new ID.
 
-  Settle the conflicts for one listing with
-     --only <file-name-or-response-id> --form-wins      use the form's answers
-     --only <file-name-or-response-id> --listing-wins   keep the listing's answers
-  or edit the listing by hand to the answer you want and re-run.
-
-  --report FILE writes, team by team, whether the export is new, changed, unchanged, or
-     ambiguous, and which answers differ from the listing. It writes no listings.
-  --replace (with --only) takes every answer from the export, ignoring edits made on GitHub.
-     Used when Qualtrics is the source for a listing being published or updated.
+  --only <file-name-or-response-id> imports just those listings. The publish action uses it
+     to publish one approved response.
+  --report FILE also writes, team by team, whether the export is new, changed, unchanged, or
+     ambiguous, and which answers differ from the listing.
+  --replace is still accepted, so older commands keep working, but does nothing: every import
+     takes the form's answers.
 
 PRIVACY: only answers respondents agreed to publish go into listings. The names and emails
 of the person who filled out the form (Q2-3) and the approving team lead (Q6-7) are never
 copied into a listing or printed in the report.
 
-Commit _imports/import_log.json along with the listings, and review the git diff before
-committing. Check the school and unit especially, since the form collects them as one answer.
+Review the git diff before committing. Check the school and unit especially, since the form collects them as one answer.
 
 The four service grids (Q16-19) are found by their answers: any column whose answers are
 all "Not offered", "Offered", or "Area of Strength" is a grid row, and the service it
@@ -74,10 +61,8 @@ try:
 except ImportError:
     sys.exit("This script needs openpyxl and pyyaml: pip install openpyxl pyyaml")
 
-from listing_format import (LEVEL_FROM_FORM, MAX_STRENGTHS, PRIVATE_KEYS, PROVIDERS, ROOT, Config, comparable,
-                            field_keys, fingerprint, label_of, read_listing, render, service_levels, show)
-
-LOG_PATH = ROOT / "_imports" / "import_log.json"
+from listing_format import (LEVEL_FROM_FORM, MAX_STRENGTHS, PRIVATE_KEYS, PROVIDERS, Config, comparable,
+                            field_keys, label_of, read_listing, render, service_levels)
 
 # Questions that aren't in _data/fields.yml (by question number, which is the export tag).
 INFO_Q = {
@@ -459,14 +444,6 @@ def take_from_form(merged, key, form, form_body, state):
         merged[key] = form.get(key)
 
 
-def load_log():
-    if LOG_PATH.exists():
-        return json.loads(LOG_PATH.read_text(encoding="utf-8"))
-    return {"_about": "Written by scripts/import_responses.py: a fingerprint of each response's answers as "
-                      "last imported, used to tell form changes from GitHub edits. Commit it with the listings.",
-            "responses": {}}
-
-
 def listing_index():
     """[(path, team name, contact email, response ID)] for every listing in _providers."""
     out = []
@@ -526,22 +503,12 @@ def main():
     ap.add_argument("--only", nargs="+", metavar="NAME_OR_ID",
                     help="only these listings (file name without .md, or response ID)")
     ap.add_argument("--replace", action="store_true",
-                    help="with --only: take every answer from the export, ignoring edits made on GitHub")
+                    help="no effect; kept so older commands still run (every import takes the form's answers)")
     ap.add_argument("--include-partial", action="store_true",
                     help="also import responses that aren't finished yet (previews are still skipped)")
-    side = ap.add_mutually_exclusive_group()
-    side.add_argument("--form-wins", action="store_true", help="settle conflicts with the form's answers")
-    side.add_argument("--listing-wins", action="store_true", help="settle conflicts by keeping the listing's answers")
     args = ap.parse_args()
-    if (args.form_wins or args.listing_wins) and not args.only:
-        sys.exit("--form-wins and --listing-wins need --only, so conflicts are settled one listing at a time.")
-    if args.replace and not args.only:
-        sys.exit("--replace needs --only, so one listing is replaced at a time.")
-    if args.replace and (args.form_wins or args.listing_wins):
-        sys.exit("--replace can't be combined with --form-wins or --listing-wins.")
 
     cfg = Config()
-    log = load_log()
     heads, rows = read_export(args.xlsx, include_partial=args.include_partial)
     cols = find_columns(heads, cfg.stored_fields())
     if "response_id" not in cols:
@@ -558,9 +525,8 @@ def main():
     index = listing_index()
     taken = {p.stem for p, _, _, _ in index}
     PROVIDERS.mkdir(parents=True, exist_ok=True)
-    counts = {"new": 0, "updated": 0, "unchanged": 0, "conflicts": 0, "ambiguous": 0}
+    counts = {"new": 0, "updated": 0, "unchanged": 0, "ambiguous": 0}
     report = []
-    settling = args.form_wins or args.listing_wins or args.replace
 
     for row in rows:
         form, form_body, present = parse_row(row, cols, grid, cfg)
@@ -582,7 +548,6 @@ def main():
             continue
 
         when = form.pop("_response_time")
-        when_s = when.isoformat(timespec="seconds") if when else ""
         form_vals = {k: v for k, v in values(form, form_body, cfg).items() if k in present}
         notes = []
         n_strong = sum(1 for v in form["services"].values() if v == "strength")
@@ -610,55 +575,23 @@ def main():
             index.append((path, norm(form["title"]), str(form["contact"]["email"] or "").strip().lower(), rid))
             if not args.dry_run:
                 path.write_text(render(form, form_body, cfg), encoding="utf-8", newline="\n")
-                log["responses"][rid] = {"file": path.name, "response_time": when_s, "conflicts": [],
-                                         "answers": {k: fingerprint(v) for k, v in form_vals.items()}}
             continue
 
-        # ----- an existing listing -----
+        # ----- an existing listing: take the form's answers -----
         path = paths[0]
-        entry = log["responses"].get(rid)
-        cur_changed = changed_fields(form_vals, path, cfg)
+        took = changed_fields(form_vals, path, cfg)
         report.append({"response_id": rid, "team": form["title"], "file": path.name,
-                       "status": "changed" if cur_changed else "unchanged", "changed": cur_changed})
-        if entry and when_s and when_s <= entry.get("response_time", "") and not entry.get("conflicts") and not settling:
-            counts["unchanged"] += 1
-            continue
+                       "status": "changed" if took else "unchanged", "changed": took})
 
         cur, cur_body, dups = read_listing(path)
         if dups:
             print(f"skip     {path.name}: {', '.join(k for k, _ in dups)} answered more than once in the listing. "
                   f"Fix it (python scripts/check_listings.py) and re-run.")
             continue
-        cur_vals = values(cur, cur_body, cfg)
-        base = (entry or {}).get("answers", {})
         merged = dict(cur)
         state = {"body": cur_body, "levels": service_levels(cur, cfg)}
-        took, kept, conflicts, new_base = [], [], [], dict(base)
-
-        for k, fv in form_vals.items():
-            cv = cur_vals.get(k)
-            fp_form = fingerprint(fv)
-            if fv == cv:
-                new_base[k] = fp_form
-                continue
-            if args.replace:
-                take_from_form(merged, k, form, form_body, state)
-                took.append(k)
-                new_base[k] = fp_form
-                continue
-            form_changed = base.get(k) != fp_form
-            listing_edited = k not in base or base[k] != fingerprint(cv)
-            if form_changed and not listing_edited or (form_changed and args.form_wins):
-                take_from_form(merged, k, form, form_body, state)
-                took.append(k)
-                new_base[k] = fp_form
-            elif not form_changed:
-                kept.append(k)  # edited on GitHub since the import; the form still has the old answer
-            elif args.listing_wins:
-                kept.append(k)
-                new_base[k] = fp_form
-            else:
-                conflicts.append((k, cv, fv))  # record left as it was, so this is reported again next run
+        for k in took:
+            take_from_form(merged, k, form, form_body, state)
 
         merged["services"] = state["levels"]
         merged.pop("strengths", None)
@@ -668,29 +601,15 @@ def main():
             old = str(cur.get("updated") or "")
             merged["updated"] = max(old, form["updated"])
 
-        label = path.name
         if cur.get("updated") and when and str(cur["updated"]) > when.date().isoformat():
-            notes.append(f"the listing was edited ({cur['updated']}) after this response was last saved ({when.date()})")
+            notes.append(f"the listing was edited ({cur['updated']}) after this response was last saved ({when.date()}); "
+                         f"the form's answers replace those edits")
         if took:
             counts["updated"] += 1
-            print(f"update   {label}\n         from the form: {', '.join(took)}")
-        elif conflicts:
-            print(f"conflict {label}")
+            print(f"update   {path.name}\n         from the form: {', '.join(took)}")
         else:
             counts["unchanged"] += 1
-            print(f"same     {label}")
-        if kept:
-            print(f"         kept edits made on GitHub: {', '.join(kept)}")
-        if conflicts:
-            counts["conflicts"] += 1
-            unrecorded = all(k not in base for k, _, _ in conflicts)
-            print(f"         {len(conflicts)} answer(s) differ between the listing and the form"
-                  + (", and there's no import record to tell which is newer." if unrecorded else
-                     ", and both changed since the last import.") + " Kept the listing's answers:")
-            for k, cv, fv in conflicts:
-                print(f"           {k}\n             listing: {show(cv)}\n             form:    {show(fv)}")
-            print(f"         To settle: add --only {path.stem} --form-wins (or --listing-wins), "
-                  f"or edit the listing and re-run.")
+            print(f"same     {path.name}")
         for n in notes:
             print(f"         check: {n}")
 
@@ -698,18 +617,12 @@ def main():
             continue
         if took or private or str(cur.get("form_response_id") or "") != rid:
             path.write_text(render(merged, state["body"], cfg), encoding="utf-8", newline="\n")
-        log["responses"][rid] = {"file": path.name, "response_time": when_s,
-                                 "conflicts": [k for k, _, _ in conflicts], "answers": new_base}
 
-    if not args.dry_run:
-        LOG_PATH.parent.mkdir(exist_ok=True)
-        LOG_PATH.write_text(json.dumps(log, indent=1, ensure_ascii=False, sort_keys=True) + "\n",
-                            encoding="utf-8", newline="\n")
     if args.report:
         Path(args.report).write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"Report written to {args.report}")
     print(f"\n{counts['new']} new, {counts['updated']} updated, {counts['unchanged']} unchanged, "
-          f"{counts['conflicts']} with conflicts to settle, {counts['ambiguous']} ambiguous (not written)."
+          f"{counts['ambiguous']} ambiguous (not written)."
           + ("  (Dry run: nothing was written.)" if args.dry_run else ""))
 
 
