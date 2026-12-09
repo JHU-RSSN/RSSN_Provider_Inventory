@@ -96,24 +96,24 @@ eligible_other: ""
 # strength = offered AND an area of strength. No more than 5 strengths in all.
 services:
   # Software Development and Engineering
-  "AI-Assisted Coding":                                    not offered
-  "Python or R Package Development":                       not offered
+  "AI-Assisted Coding":                                    strength
+  "Python or R Package Development":                       strength
   "UX, Accessibility & Software Quality":                  not offered
   "Version Control & Collaboration":                       offered
   "Web & Application Development":                         offered
   # Data, AI, and Analytics
-  "Data Pipeline Automation":                              not offered
-  "Databases":                                             not offered
-  "Machine Learning Operations":                           not offered
-  "Machine Learning/AI Development":                       not offered
-  "Reproducible Research Workflows":                       not offered
+  "Data Pipeline Automation":                              strength
+  "Databases":                                             strength
+  "Machine Learning Operations":                           strength
+  "Machine Learning/AI Development":                       strength
+  "Reproducible Research Workflows":                       strength
   # Computing and Infrastructure
   "Containerization & Cloud Computing":                    not offered
   "DevOps & Infrastructure Operations":                    not offered
   "High-performance computing (HPC) / Parallel computing": not offered
   "IT Security & Compliance":                              not offered
   # Consulting, Training, and Sustainability
-  "Domain/Subject-Matter Expertise":                       not offered
+  "Domain/Subject-Matter Expertise":                       strength
   "Open Source Licensing & Sustainability":                not offered
   "Technical Consulting & Solution Architecture":          not offered
   "Technical Documentation & Training":                    not offered
