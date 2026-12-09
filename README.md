@@ -53,15 +53,11 @@ python scripts/import_responses.py responses.xlsx
 
 Answers are matched to the values in `_data/taxonomy.yml`. Anything that doesn't match, like an "Other" answer, is kept as text in that field's `_other` key. Columns are matched by question number (the Qualtrics export tag, such as `Q25`), and a multi-select question's columns are joined into one answer. The service grids are recognized by their answers (Not offered / Offered / Area of Strength). For each file, the script lists what to check: answers that aren't listed choices, more than five areas of strength, or "None of the above" chosen alongside other compliance answers. Review each new file before committing, especially `school` and `unit`, since the form collects those as one free-text answer.
 
-**Qualtrics is the source of truth.** Teams change their answers by resubmitting the questionnaire, and the script never simply overwrites a listing:
+**Qualtrics is the source of truth.** Teams change their answers by resubmitting the questionnaire, and the script updates the listing to match the form. A listing edited by hand on GitHub is overwritten the next time that team's response is imported.
 
-1. Each listing records its response ID (`form_response_id`), and the script finds the listing by that ID, so a team renamed in the form still updates the same file.
-2. A response is only looked at again if it changed since it was last imported (Qualtrics' "RecordedDate"). Unchanged responses are skipped.
-3. `_imports/import_log.json` keeps a fingerprint of every answer as last imported. For each answer the script compares the form, the listing, and that record: an answer changed only in the form is updated; one changed only on GitHub is kept; one changed in both is a **conflict**. Conflicts keep the listing's answer and are reported on every run until someone settles them, either by editing the listing or with `--only <file-name> --form-wins` (or `--listing-wins`).
+The script finds a response's listing by team name (Q10) and primary contact email (Q5). If both match one listing, that listing is updated. If neither matches, a new listing is created. If only one matches, the team may have been renamed or have a new contact, so the script writes nothing for that response and reports it as ambiguous for a person to check. Response IDs aren't used for matching, since a Qualtrics "Retake Response" gets a new ID.
 
-A listing that was never imported has no record, so when its team submits the form, every difference is reported as a conflict. If the new response should replace the existing listing, run `--only <file-name> --form-wins`.
-
-Commit `_imports/import_log.json` along with the listings; without it, the script can't tell form changes from GitHub edits. Jekyll ignores the `_imports` folder.
+To import one listing, add `--only <file-name-or-response-id>`. The publish action in the private responses repo does this for each approved response. (`--replace` is still accepted so older commands keep working, but it has no effect.)
 
 The script was tested against a synthetic export laid out the way Qualtrics exports (tag, question-text and import-ID header rows; multi-select columns; write-in columns). Run it with `--dry-run` on the first real export and check the "no column found" notes before trusting the output.
 
@@ -78,6 +74,8 @@ To edit a listing file by hand:
 1. Open the team's file in `_providers/`.
 2. Select answers by deleting the `# ` in front of them, and mark each service `not offered`, `offered`, or `strength`.
 3. Open a pull request. A reviewer merges it, and the listing goes live.
+
+A hand edit lasts only until the team's response is next published, which takes every answer from Qualtrics. To keep a change, make it in Qualtrics as well.
 
 `_includes/provider-template.md` is no longer a template for new listings; it is still rebuilt by `scripts/make_template.py` for reference.
 
