@@ -43,23 +43,23 @@ services:
 
 ## Importing questionnaire responses
 
-`scripts/import_responses.py` turns the Qualtrics export of the questionnaire into listings, one file per response. Export with "Use choice text" for values and the default header rows (or as a .csv):
+`scripts/import_responses.py` turns the Qualtrics export of the questionnaire into listings, one file per response. Export as a CSV, with "Use choice text" for values and the default header rows:
 
 ```sh
-pip install openpyxl pyyaml
-python scripts/import_responses.py responses.xlsx --dry-run   # report only
-python scripts/import_responses.py responses.xlsx
+pip install pyyaml
+python scripts/import_responses.py export.csv --dry-run   # report only
+python scripts/import_responses.py export.csv
 ```
 
-Answers are matched to the values in `_data/taxonomy.yml`. Anything that doesn't match, like an "Other" answer, is kept as text in that field's `_other` key. Columns are matched by question number (the Qualtrics export tag, such as `Q25`), and a multi-select question's columns are joined into one answer. The service grids are recognized by their answers (Not offered / Offered / Area of Strength). For each file, the script lists what to check: answers that aren't listed choices, more than five areas of strength, or "None of the above" chosen alongside other compliance answers. Review each new file before committing, especially `school` and `unit`, since the form collects those as one free-text answer.
+Answers are matched to the values in `_data/taxonomy.yml`. Anything that doesn't match, like an "Other" answer, is kept as text in that field's `_other` key. Columns are matched by question number (the Qualtrics export tag, such as `Q25`). A multi-select question's answers are split on commas. The service grids have one column per service, headed by the service's name; "Area of Strength" on its own counts as offered and a strength. For each file, the script lists what to check: answers that aren't listed choices, more than five areas of strength, or "None of the above" chosen alongside other compliance answers. Review each new file before committing, especially `school` and `unit`, since the form collects those as one free-text answer.
 
-**Qualtrics is the source of truth.** Teams change their answers by resubmitting the questionnaire, and the script updates the listing to match the form. A listing edited by hand on GitHub is overwritten the next time that team's response is imported.
+**Qualtrics is the source of truth.** Teams request changes, RSSN makes them in Qualtrics, and the script updates the listing to match the form. A listing edited by hand on GitHub is overwritten the next time that team's response is imported.
 
-The script finds a response's listing by team name (Q10) and primary contact email (Q5). If both match one listing, that listing is updated. If neither matches, a new listing is created. If only one matches, the team may have been renamed or have a new contact, so the script writes nothing for that response and reports it as ambiguous for a person to check. Response IDs aren't used for matching, since a Qualtrics "Retake Response" gets a new ID.
+The script finds a response's listing by team name (Q10) and primary contact email (Q5). If both match one listing, that listing is updated. If neither matches, a new listing is created. If only one matches, the team may have been renamed or have a new contact, so the script writes nothing for that response and reports it as ambiguous for a person to check. Response IDs aren't used for matching, since a changed response often gets a new ID.
 
-To import one listing, add `--only <file-name-or-response-id>`. The publish action in the private responses repo does this for each approved response. (`--replace` is still accepted so older commands keep working, but it has no effect.)
+To import one listing, add `--only <file-name-or-response-id>`. The publish action in the private responses repo does this for each approved response.
 
-The script was tested against a synthetic export laid out the way Qualtrics exports (tag, question-text and import-ID header rows; multi-select columns; write-in columns). Run it with `--dry-run` on the first real export and check the "no column found" notes before trusting the output.
+If the report says "no column found for: …" or "no service-grid column found for: …", some questions weren't recognized in the export, and those answers won't update. Check the export's column headers before publishing.
 
 If the questionnaire adds or renames an answer choice, add it to `_data/taxonomy.yml` first so it imports as a filterable value instead of a write-in.
 
@@ -76,8 +76,6 @@ To edit a listing file by hand:
 3. Open a pull request. A reviewer merges it, and the listing goes live.
 
 A hand edit lasts only until the team's response is next published, which takes every answer from Qualtrics. To keep a change, make it in Qualtrics as well.
-
-`_includes/provider-template.md` is no longer a template for new listings; it is still rebuilt by `scripts/make_template.py` for reference.
 
 ### Change requests by email (no GitHub needed)
 
@@ -123,7 +121,7 @@ Only answers respondents agreed to publish go into listings, since this reposito
 ## Adding a filter or field
 
 1. Add the field to `_data/fields.yml` in the right section, and its allowed values to `_data/taxonomy.yml`. The profile page picks it up automatically.
-2. Run `python scripts/refresh_listings.py` to add it (and any new answer choices) to every listing file, and `python scripts/make_template.py` to rebuild `_includes/provider-template.md`. Review the diff before committing. If you renamed a choice, update the listings that use the old wording first; the refresh keeps it and marks it "not one of the listed choices".
+2. Run `python scripts/refresh_listings.py` to add it (and any new answer choices) to every listing file. Review the diff before committing. If you renamed a choice, update the listings that use the old wording first; the refresh keeps it and marks it "not one of the listed choices".
 3. To filter on it, add it to the `filters` list at the bottom of `_data/fields.yml`.
 
 ## Teams that only serve their own unit
