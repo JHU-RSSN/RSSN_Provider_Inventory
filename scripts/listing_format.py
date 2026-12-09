@@ -44,6 +44,7 @@ LEVEL_FROM_FORM = {
     "offered and area of strength": "strength",
     "offered,area of strength": "strength",  # Qualtrics export of a grid cell with both boxes checked
     "strength": "strength",
+    "area of strength": "strength",  # only the Area of Strength box checked: offered and a strength
 }
 MAX_STRENGTHS = 5
 
