@@ -63,23 +63,25 @@ If the report says "no column found for: …" or "no service-grid column found f
 
 If the questionnaire adds or renames an answer choice, add it to `_data/taxonomy.yml` first so it imports as a filterable value instead of a write-in.
 
-## Adding or updating a listing by hand
+## Adding or changing a listing
 
-New listings are not added through GitHub. Teams add a new listing by completing the RSSN Service Provider Inventory Questionnaire (https://jh.qualtrics.com/jfe/form/SV_25j88N5th82nDsq), and RSSN imports the responses into a listing file. The site's [Add your service](https://jhu-rssn.github.io/RSSN_Provider_Inventory/add-your-service/) page links to the survey.
+Listings come from the questionnaire in Qualtrics, not from edits on GitHub.
 
-Existing listings are changed by request. Every provider profile has a "See all answers & request a change via email" button, which writes the email for you.
+**New listings.** Teams complete the RSSN Service Provider Inventory Questionnaire (https://jh.qualtrics.com/jfe/form/SV_25j88N5th82nDsq), which the site's [Add your service](https://jhu-rssn.github.io/RSSN_Provider_Inventory/add-your-service/) page links to. RSSN sends the team's approver their response, and once the approver replies, publishes it with the **Publish or update listing** action in the private `RSSN_Responses` repo. The action opens a pull request here that adds the team's listing file. Merging it puts the listing live.
 
-To edit a listing file by hand:
+**Changes to a live listing.** Teams request changes by email (see below). RSSN makes the change in Qualtrics and publishes it the same way. Changes don't go back for approval.
 
-1. Open the team's file in `_providers/`.
-2. Select answers by deleting the `# ` in front of them, and mark each service `not offered`, `offered`, or `strength`.
-3. Open a pull request. A reviewer merges it, and the listing goes live.
+**Editing a listing file by hand.** Every publish takes all of a team's answers from Qualtrics, so a hand edit lasts only until that team's next publish. Make any hand edit in Qualtrics as well.
 
-A hand edit lasts only until the team's response is next published, which takes every answer from Qualtrics. To keep a change, make it in Qualtrics as well.
+The one routine hand edit is for a request that changes the team name (`title`) or the primary contact email (`contact.email`). The importer finds a team's listing by those two values, so change them in the listing file first, then make the change in Qualtrics and publish as usual. Otherwise the publish finds nothing to update (one changed) or creates a duplicate listing (both changed). The full steps are in section 5a of RSSN's approval playbook.
+
+1. Open the team's file in `_providers/` and click **Edit this file**.
+2. Change only the lines the request changes, with the new value exactly as it is in Qualtrics, and set `updated` to today's date. Don't rename the file: its name is the listing's web address.
+3. Commit to a new branch and open a pull request. Check that **Files changed** shows only those lines, then merge it.
 
 ### Change requests by email (no GitHub needed)
 
-Every profile has a **See all answers & request a change via email** button. It opens `/request-a-change/?team=<file-name>` (`request-a-change.html` and `assets/js/request-change.js`), which shows the team's whole listing as the questionnaire: every question, every answer choice, and the current answers selected. The visitor changes what's out of date and clicks **Prepare my email**; the page writes a plain-text summary (for example "Q23. Languages: Add: Java / Remove: PHP", or "Databases: Not offered -> Offered") and opens it in their email program, with a Copy button as a fallback. Nothing is saved or sent by the site, so there's nothing to maintain beyond the page itself. The questions and choices come from `_data/fields.yml` and `_data/taxonomy.yml`, so the page stays in step with the listing files.
+Every profile has a **See all answers & request a change via email** button. It opens `/request-a-change/?team=<file-name>` (`request-a-change.html` and `assets/js/request-change.js`), which shows the team's whole listing as the questionnaire: every question, every answer choice, and the current answers selected. The visitor changes what's out of date and clicks **Prepare my email**; the page writes a plain-text summary (for example "Q25. Languages and development technologies: Add: Java / Remove: PHP", or "Databases: Not offered -> Offered") and opens it in their email program, with a Copy button as a fallback. Nothing is saved or sent by the site, so there's nothing to maintain beyond the page itself. The questions and choices come from `_data/fields.yml` and `_data/taxonomy.yml`, so the page stays in step with the listing files.
 
 Emails go to `change_requests_email` in `_config.yml`. RSSN staff make the requested changes in Qualtrics, then export and import the response as usual.
 
@@ -106,17 +108,17 @@ Every field maps to a questionnaire question. The full list, with labels and que
 | Open source & sustainability (Q51–53) | `open_source`, `handoff_docs`, `maintenance` |
 | Additional information (Q54) | `notes` |
 
+Any list or single-answer field can also have a `<field>_other` text value for write-in answers. Listings also carry `updated` (the date of the response or last review) and `form_response_id` (the Qualtrics response the listing was last published from; it isn't used for matching).
+
+**Privacy.** Only answers respondents agreed to publish go into listings, since this repository and site are public. The name and email of the person who filled out the questionnaire (Q2–3) and of the team lead who approves the listing (Q6–7) stay in the Qualtrics export. The import script never reads those columns, so they can't reach a listing file or the import report. `scripts/check_listings.py` flags a listing that has a `submitted_by` or `approved_by` field, and the publish action's privacy check stops if a respondent or approver name or email appears in its changes. The primary contact (Q4–5) is published, as the form says.
+
 ### The summary
 
 Each card and profile opens with a summary built from the answers, as Q23 promises respondents: unit and team name, team type, availability, areas of strength, cost, lead time, and whether the team is accepting new work. The wording comes from the `phrase` values in `_data/taxonomy.yml`, and the template is `_includes/summary.html`. Cards use a shorter version (team type and cost), since they already show the rest.
 
 ### Pausing new requests
 
-`accepting` (Q47) is its own field so a team can pause or resume requests with a quick edit: select `"Not at this time"` and the card and table show it under "Taking new work," and the profile gets a banner.
-
-Any list or single-answer field can also have a `<field>_other` text value for write-in answers. Listings also carry `updated` (date of the response or last review), `form_response_id` (links the listing to its questionnaire response).
-
-Only answers respondents agreed to publish go into listings, since this repository and site are public. The name and email of the person who filled out the questionnaire (Q2–3) and of the team lead who approves the listing (Q6–7) stay in the Qualtrics export: the import script prints the approver for each new or updated listing so RSSN can send it for approval, but never writes them to a file, and `scripts/check_listings.py` flags a listing that contains them. The primary contact (Q4–5) is published, as the form says.
+`accepting` (Q47) is its own field, so a team can pause or resume new requests without changing anything else. When it's `"Not at this time"`, the card and table show that under "Taking new work," and the profile gets a banner. A team asks for this like any other change: RSSN changes Q47 in Qualtrics and publishes it. (An edit to the listing file alone would be undone at the team's next publish.)
 
 ## Adding a filter or field
 
