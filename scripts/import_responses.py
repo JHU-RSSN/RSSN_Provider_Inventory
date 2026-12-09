@@ -345,8 +345,8 @@ def parse_row(row, cols, grid, cfg):
     rec["_response_time"] = when
     rec["updated"] = (when.date() if when else dt.date.today()).isoformat()
 
-    # Only the primary contact (Q3-4) is published. Who filled out the form (Q1-2) and the
-    # approver (Q5-6) are never read here, so they can't reach the listing or the report.
+    # Only the primary contact (Q4-5) is published. Who filled out the form (Q2-3) and the
+    # approver (Q6-7) are never read here, so they can't reach the listing or the report.
     rec["contact"] = {"name": text("contact_name"), "email": text("contact_email")}
     if "contact_name" in cols:
         present.add("contact")
@@ -514,7 +514,9 @@ def main():
     if "response_id" not in cols:
         sys.exit("No ResponseId column found. Export the responses from Qualtrics (Data & Analysis > Export data, "
                  "Use choice text).")
-    missing = [f["key"] for f in cfg.stored_fields() if f.get("q") and f"Q{f['q']}" not in heads]
+    # The service grids (Q16-19) have one column per service; they're checked just below.
+    missing = [f["key"] for f in cfg.stored_fields()
+               if f.get("q") and f.get("type") != "grid" and f"Q{f['q']}" not in heads]
     if missing:
         print("Note: no column found for:", ", ".join(missing), "(listings keep whatever they have for those)")
     grid = find_grid_columns(heads, rows, cfg.services, set(cols.values()))
