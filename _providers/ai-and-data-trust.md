@@ -114,7 +114,7 @@ services:
   "High-performance computing (HPC) / Parallel computing": not offered
   "IT Security & Compliance":                              offered
   # Consulting, Training, and Sustainability
-  "Domain/Subject-Matter Expertise":                       not offered
+  "Domain/Subject-Matter Expertise":                       offered
   "Open Source Licensing & Sustainability":                offered
   "Technical Consulting & Solution Architecture":          not offered
   "Technical Documentation & Training":                    offered
